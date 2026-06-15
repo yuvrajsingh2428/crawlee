@@ -8,13 +8,12 @@ import type {
     RouterRoutes,
 } from '@crawlee/browser';
 import { BrowserCrawler, Configuration, Router } from '@crawlee/browser';
-import type { BrowserPoolOptions, PuppeteerController, PuppeteerPlugin } from '@crawlee/browser-pool';
+import type { PuppeteerController, PuppeteerPlugin } from '@crawlee/browser-pool';
 import type { Dictionary } from '@crawlee/types';
 import ow from 'ow';
 import type { HTTPResponse, LaunchOptions, Page } from 'puppeteer';
 
 import type { PuppeteerLaunchContext } from './puppeteer-launcher';
-import { PuppeteerLauncher } from './puppeteer-launcher';
 import type { DirectNavigationOptions, PuppeteerContextUtils } from './utils/puppeteer_utils';
 import { gotoExtended, registerUtilsToContext } from './utils/puppeteer_utils';
 
@@ -153,9 +152,7 @@ export class PuppeteerCrawler extends BrowserCrawler<
 
         const { launchContext = {}, headless, proxyConfiguration, ...browserCrawlerOptions } = options;
 
-        const browserPoolOptions = {
-            ...options.browserPoolOptions,
-        } as BrowserPoolOptions;
+        const browserPool = options.browserPool;
 
         if (launchContext.proxyUrl) {
             throw new Error(
@@ -166,20 +163,22 @@ export class PuppeteerCrawler extends BrowserCrawler<
 
         // `browserPlugins` is working when it's not overridden by `launchContext`,
         // which for crawlers it is always overridden. Hence the error to use the other option.
-        if (browserPoolOptions.browserPlugins) {
-            throw new Error('browserPoolOptions.browserPlugins is disallowed. Use launchContext.launcher instead.');
-        }
+        
 
         if (headless != null) {
             launchContext.launchOptions ??= {} as LaunchOptions;
             launchContext.launchOptions.headless = headless as boolean;
         }
 
-        const puppeteerLauncher = new PuppeteerLauncher(launchContext, config);
 
-        browserPoolOptions.browserPlugins = [puppeteerLauncher.createBrowserPlugin()];
 
-        super({ ...browserCrawlerOptions, launchContext, proxyConfiguration, browserPoolOptions }, config);
+        super({
+            ...browserCrawlerOptions,
+            launchContext,
+            proxyConfiguration,
+            browserPool,
+        }, config);
+
     }
 
     protected override async _runRequestHandler(context: PuppeteerCrawlingContext) {

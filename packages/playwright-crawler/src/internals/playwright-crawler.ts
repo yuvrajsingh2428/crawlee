@@ -8,13 +8,12 @@ import type {
     RouterRoutes,
 } from '@crawlee/browser';
 import { BrowserCrawler, Configuration, Router } from '@crawlee/browser';
-import type { BrowserPoolOptions, CommonPage, PlaywrightController, PlaywrightPlugin } from '@crawlee/browser-pool';
+import type {  CommonPage, PlaywrightController, PlaywrightPlugin } from '@crawlee/browser-pool';
 import type { Dictionary } from '@crawlee/types';
 import ow from 'ow';
 import type { Download, LaunchOptions, Page, Response } from 'playwright';
 
 import type { PlaywrightLaunchContext } from './playwright-launcher';
-import { PlaywrightLauncher } from './playwright-launcher';
 import type { DirectNavigationOptions, PlaywrightContextUtils } from './utils/playwright-utils';
 import { gotoExtended, registerUtilsToContext } from './utils/playwright-utils';
 
@@ -202,41 +201,33 @@ export class PlaywrightCrawler extends BrowserCrawler<
      * All `PlaywrightCrawler` parameters are passed via an options object.
      */
     constructor(
-        private readonly options: PlaywrightCrawlerOptions = {},
-        override readonly config = Configuration.getGlobalConfig(),
-    ) {
-        ow(options, 'PlaywrightCrawlerOptions', ow.object.exactShape(PlaywrightCrawler.optionsShape));
+    private readonly options: PlaywrightCrawlerOptions = {},
+    override readonly config = Configuration.getGlobalConfig(),
+) {
+    ow(options, 'PlaywrightCrawlerOptions', ow.object.exactShape(PlaywrightCrawler.optionsShape));
 
-        const { launchContext = {}, headless, ...browserCrawlerOptions } = options;
+    const { launchContext = {}, headless, ...browserCrawlerOptions } = options;
 
-        const browserPoolOptions = {
-            ...options.browserPoolOptions,
-        } as BrowserPoolOptions;
+    const browserPool = options.browserPool;
 
-        if (launchContext.proxyUrl) {
-            throw new Error(
-                'PlaywrightCrawlerOptions.launchContext.proxyUrl is not allowed in PlaywrightCrawler.' +
-                    'Use PlaywrightCrawlerOptions.proxyConfiguration',
-            );
-        }
-
-        // `browserPlugins` is working when it's not overridden by `launchContext`,
-        // which for crawlers it is always overridden. Hence the error to use the other option.
-        if (browserPoolOptions.browserPlugins) {
-            throw new Error('browserPoolOptions.browserPlugins is disallowed. Use launchContext.launcher instead.');
-        }
-
-        if (headless != null) {
-            launchContext.launchOptions ??= {} as LaunchOptions;
-            launchContext.launchOptions.headless = headless as boolean;
-        }
-
-        const playwrightLauncher = new PlaywrightLauncher(launchContext, config);
-
-        browserPoolOptions.browserPlugins = [playwrightLauncher.createBrowserPlugin()];
-
-        super({ ...browserCrawlerOptions, launchContext, browserPoolOptions }, config);
+    if (launchContext.proxyUrl) {
+        throw new Error(
+            'PlaywrightCrawlerOptions.launchContext.proxyUrl is not allowed in PlaywrightCrawler.' +
+                'Use PlaywrightCrawlerOptions.proxyConfiguration',
+        );
     }
+
+    if (headless != null) {
+        launchContext.launchOptions ??= {} as LaunchOptions;
+        launchContext.launchOptions.headless = headless as boolean;
+    }
+
+    super({
+        ...browserCrawlerOptions,
+        launchContext,
+        browserPool,
+    }, config);
+}
 
     protected override _enhanceCrawlingContextWithPageInfo(
         crawlingContext: PlaywrightCrawlingContext,

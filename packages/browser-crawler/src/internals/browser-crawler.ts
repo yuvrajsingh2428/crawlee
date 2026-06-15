@@ -32,7 +32,6 @@ import {
 import type {
     BrowserController,
     BrowserPlugin,
-    BrowserPoolHooks,
     BrowserPoolOptions,
     CommonPage,
     InferBrowserPluginArray,
@@ -191,9 +190,12 @@ export interface BrowserCrawlerOptions<
      * Custom options passed to the underlying {@apilink BrowserPool} constructor.
      * We can tweak those to fine-tune browser management.
      */
-    browserPoolOptions?: Partial<BrowserPoolOptions> &
-        Partial<BrowserPoolHooks<__BrowserControllerReturn, __LaunchContextReturn>>;
-
+    browserPool?: BrowserPool<
+    InternalBrowserPoolOptions,
+    __BrowserPlugins,
+    __BrowserControllerReturn,
+    __LaunchContextReturn
+    >;
     /**
      * If set, the crawler will be configured for all connections to use
      * the Proxy URLs provided and rotated according to the configuration.
@@ -326,10 +328,9 @@ export abstract class BrowserCrawler<
     /**
      * A reference to the underlying {@apilink BrowserPool} class that manages the crawler's browsers.
      */
-    browserPool: BrowserPool<InternalBrowserPoolOptions>;
+    browserPool!: BrowserPool<InternalBrowserPoolOptions>;
 
     launchContext: BrowserLaunchContext<LaunchOptions, unknown>;
-
     protected userProvidedRequestHandler!: BrowserRequestHandler<Context>;
     protected navigationTimeoutMillis: number;
     protected requestHandlerTimeoutInnerMillis: number;
@@ -360,7 +361,7 @@ export abstract class BrowserCrawler<
      * All `BrowserCrawler` parameters are passed via an options object.
      */
     protected constructor(
-        options: BrowserCrawlerOptions<Context> = {},
+        options: BrowserCrawlerOptions<Context, InternalBrowserPoolOptions> = {},
         override readonly config = Configuration.getGlobalConfig(),
     ) {
         ow(options, 'BrowserCrawlerOptions', ow.object.exactShape(BrowserCrawler.optionsShape));
@@ -370,7 +371,7 @@ export abstract class BrowserCrawler<
             persistCookiesPerSession,
             proxyConfiguration,
             launchContext = {},
-            browserPoolOptions,
+            browserPool,
             preNavigationHooks = [],
             postNavigationHooks = [],
             // Ignored
@@ -442,19 +443,14 @@ export abstract class BrowserCrawler<
             this.persistCookiesPerSession = false;
         }
 
-        if (launchContext?.userAgent) {
-            if (browserPoolOptions.useFingerprints)
-                this.log.info('Custom user agent provided, disabling automatic browser fingerprint injection!');
-            browserPoolOptions.useFingerprints = false;
-        }
 
-        const { preLaunchHooks = [], postLaunchHooks = [], ...rest } = browserPoolOptions;
 
-        this.browserPool = new BrowserPool<InternalBrowserPoolOptions>({
-            ...(rest as any),
-            preLaunchHooks: [this._extendLaunchContext.bind(this), ...preLaunchHooks],
-            postLaunchHooks: [this._maybeAddSessionRetiredListener.bind(this), ...postLaunchHooks],
-        });
+        // this.browserPool = new BrowserPool<InternalBrowserPoolOptions>({
+        //     ...(rest as any),
+        //     preLaunchHooks: [this._extendLaunchContext.bind(this), ...preLaunchHooks],
+        //     postLaunchHooks: [this._maybeAddSessionRetiredListener.bind(this), ...postLaunchHooks],
+        // });
+        this.browserPool = browserPool!;
     }
 
     protected override async _cleanupContext(crawlingContext: Context): Promise<void> {

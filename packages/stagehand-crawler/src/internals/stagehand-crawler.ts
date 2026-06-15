@@ -21,6 +21,7 @@ import type {
     RouterRoutes,
 } from '@crawlee/browser';
 import { BrowserCrawler, Configuration, Router } from '@crawlee/browser';
+import { BrowserPool } from '@crawlee/browser-pool';
 import type { Dictionary } from '@crawlee/types';
 import ow from 'ow';
 import type { LaunchOptions, Page, Response } from 'playwright';
@@ -370,7 +371,6 @@ export class StagehandCrawler extends BrowserCrawler<
     protected static override optionsShape = {
         ...BrowserCrawler.optionsShape,
         stagehandOptions: ow.optional.object,
-        browserPoolOptions: ow.optional.object,
     };
 
     /**
@@ -382,12 +382,7 @@ export class StagehandCrawler extends BrowserCrawler<
         options: StagehandCrawlerOptions = {},
         override readonly config = Configuration.getGlobalConfig(),
     ) {
-        const {
-            stagehandOptions = {},
-            launchContext = {},
-            browserPoolOptions = {},
-            ...browserCrawlerOptions
-        } = options;
+        const { stagehandOptions = {}, launchContext = {}, ...browserCrawlerOptions } = options;
 
         // Validate options
         ow(options, 'StagehandCrawlerOptions', ow.object.exactShape(StagehandCrawler.optionsShape));
@@ -402,16 +397,16 @@ export class StagehandCrawler extends BrowserCrawler<
         );
 
         // Initialize BrowserCrawler with Stagehand plugin and fingerprinting enabled
+        const browserPool = new BrowserPool({
+            browserPlugins: [launcher.createBrowserPlugin()],
+            useFingerprints: true,
+        });
+
         super(
             {
                 ...browserCrawlerOptions,
                 launchContext,
-                browserPoolOptions: {
-                    ...browserPoolOptions,
-                    browserPlugins: [launcher.createBrowserPlugin()],
-                    // Enable fingerprinting by default for anti-blocking
-                    useFingerprints: browserPoolOptions.useFingerprints ?? true,
-                },
+                browserPool,
             },
             config,
         );
